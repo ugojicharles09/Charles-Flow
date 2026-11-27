@@ -1,0 +1,6 @@
+{
+  "name": "Charlex Flow",
+  "description": "Your Business. One Smooth Flow. All-in-one SaaS platform for managing customers, products, services, orders, bookings, invoices, and analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
