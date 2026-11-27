@@ -63,6 +63,26 @@ Charlex Flow is a full-stack SaaS business operations platform built for small b
 
 ---
 
+## Deploying from GitHub (Render, Railway, Vercel, VPS)
+
+1. **Render / Railway / Fly.io / VPS (Full-Stack Node)**:
+   - **Build Command**: `npm install && npm run build`
+   - **Start Command**: `npm start` (`node server.ts`, requires Node 22+)
+   - **Recommended Environment Variables**:
+     - `NODE_ENV=production`
+     - `MONGODB_URI` (e.g., MongoDB Atlas connection string — required if your host lacks MongoDB shared libraries)
+     - `JWT_SECRET` (random 32+ char string)
+
+2. **Vercel (Static Frontend + Serverless API)**:
+   - Included `vercel.json` and `api/index.js` automatically route `/api/*` to Express and SPA routes to `dist/index.html`.
+   - Set `MONGODB_URI` and `JWT_SECRET` in Vercel Project Environment Variables (required on serverless platforms).
+
+3. **Separate Frontend & Backend Hosting**:
+   - Set `VITE_API_URL` on the frontend build to your backend URL (e.g., `https://api.yourdomain.com`).
+   - Set `CORS_ORIGINS` on the backend to your frontend origin (e.g., `https://app.yourdomain.com`).
+
+---
+
 ## Core Capabilities
 
 - **Multi-Tenant Workspace Isolation**: Every business record (`Customer`, `Product`, `Order`, `Booking`, `Invoice`, `Notification`) is scoped by `businessId` and verified server-side.

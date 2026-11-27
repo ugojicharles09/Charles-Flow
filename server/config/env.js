@@ -5,6 +5,12 @@ dotenv.config();
 
 const runtimeJwtSecret = crypto.randomBytes(32).toString('hex');
 
+if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
+  console.warn(
+    '[Charlex Flow] Warning: JWT_SECRET is not set. Generating an ephemeral secret — set JWT_SECRET in your environment variables to persist user sessions across restarts.'
+  );
+}
+
 export const env = {
   PORT: Number(process.env.PORT) || 3000,
   NODE_ENV: process.env.NODE_ENV || 'development',

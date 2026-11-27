@@ -49,7 +49,11 @@ export async function createProduct(req, res) {
   const stockQuantity = type === 'service' ? 0 : asPositiveInt(req.body.stockQuantity, 0);
   const lowStockThreshold = asPositiveInt(req.body.lowStockThreshold, 5);
   const durationMinutes = Math.max(5, asPositiveInt(req.body.durationMinutes, 60));
-  const imageUrl = asString(req.body.imageUrl, 500);
+  const rawImage = typeof req.body.imageUrl === 'string' ? req.body.imageUrl.trim() : '';
+  const imageUrl =
+    rawImage.startsWith('data:image/') && rawImage.length <= 4500000
+      ? rawImage
+      : asString(rawImage, 500);
 
   if (!name || !category || price < 0) {
     return res.status(400).json({
@@ -125,7 +129,11 @@ export async function updateProduct(req, res) {
     durationMinutes,
   };
   if (req.body.imageUrl !== undefined) {
-    updateFields.imageUrl = asString(req.body.imageUrl, 500);
+    const rawImage = typeof req.body.imageUrl === 'string' ? req.body.imageUrl.trim() : '';
+    updateFields.imageUrl =
+      rawImage.startsWith('data:image/') && rawImage.length <= 4500000
+        ? rawImage
+        : asString(rawImage, 500);
   }
 
   const product = await Product.findOneAndUpdate(

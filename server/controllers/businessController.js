@@ -14,7 +14,11 @@ export async function updateBusiness(req, res) {
   const email = req.body.email ? asEmail(req.body.email) : '';
   const phone = asString(req.body.phone, 40);
   const address = asString(req.body.address, 300);
-  const logoUrl = asString(req.body.logoUrl, 500);
+  const rawLogo = typeof req.body.logoUrl === 'string' ? req.body.logoUrl.trim() : '';
+  const logoUrl =
+    rawLogo.startsWith('data:image/') && rawLogo.length <= 4500000
+      ? rawLogo
+      : asString(rawLogo, 500);
   const rawCurrency = asString(req.body.currency, 10).toUpperCase();
   const currency = SUPPORTED_CURRENCIES.includes(rawCurrency) ? rawCurrency : 'USD';
   const plan = req.body.plan === 'pro' || req.body.plan === 'free' ? req.body.plan : undefined;

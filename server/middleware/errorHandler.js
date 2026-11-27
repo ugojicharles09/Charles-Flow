@@ -28,7 +28,7 @@ export function errorHandler(err, req, res, next) {
   }
 
   const status = err.statusCode || 500;
-  const message = status >= 500 ? 'Internal server error' : err.message;
+  const message = status >= 500 && !(status === 503 && err.expose) ? 'Internal server error' : err.message;
   if (status >= 500) {
     console.error('[Server Error]', err);
   }

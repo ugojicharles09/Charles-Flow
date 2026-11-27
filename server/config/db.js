@@ -1,46 +1,74 @@
 import fs from 'fs';
 import path from 'path';
 import mongoose from 'mongoose';
-import { MongoMemoryServer } from 'mongodb-memory-server';
 import { env } from './env.js';
 
 let mongodInstance = null;
+let connectPromise = null;
 
 export async function connectDB() {
   if (mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
 
-  let uri = env.MONGODB_URI;
-
-  if (!uri) {
-    const dbDir = path.resolve(process.cwd(), '.mongodb-data');
-    if (!fs.existsSync(dbDir)) {
-      fs.mkdirSync(dbDir, { recursive: true });
-    }
-
-    try {
-      mongodInstance = await MongoMemoryServer.create({
-        instance: {
-          dbPath: dbDir,
-          storageEngine: 'wiredTiger',
-        },
-      });
-    } catch {
-      mongodInstance = await MongoMemoryServer.create();
-    }
-
-    uri = mongodInstance.getUri();
+  if (connectPromise) {
+    return connectPromise;
   }
 
-  await mongoose.connect(uri, {
-    dbName: 'charlex_flow',
-  });
+  connectPromise = (async () => {
+    let uri = env.MONGODB_URI;
 
-  return mongoose.connection;
+    if (!uri) {
+      if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+        throw new Error(
+          'MONGODB_URI environment variable is required when running on serverless platforms.'
+        );
+      }
+
+      const { MongoMemoryServer } = await import('mongodb-memory-server');
+      const dbDir = path.resolve(process.cwd(), '.mongodb-data');
+      if (!fs.existsSync(dbDir)) {
+        fs.mkdirSync(dbDir, { recursive: true });
+      }
+
+      try {
+        mongodInstance = await MongoMemoryServer.create({
+          instance: {
+            dbPath: dbDir,
+            storageEngine: 'wiredTiger',
+          },
+        });
+      } catch {
+        try {
+          mongodInstance = await MongoMemoryServer.create();
+        } catch (memErr) {
+          throw new Error(
+            `Unable to start embedded MongoDB (${memErr.message}). Please set MONGODB_URI to a MongoDB Atlas or external MongoDB connection string.`
+          );
+        }
+      }
+
+      uri = mongodInstance.getUri();
+    }
+
+    await mongoose.connect(uri, {
+      dbName: 'charlex_flow',
+      serverSelectionTimeoutMS: 10000,
+    });
+
+    return mongoose.connection;
+  })();
+
+  try {
+    return await connectPromise;
+  } catch (err) {
+    connectPromise = null;
+    throw err;
+  }
 }
 
 export async function disconnectDB() {
+  connectPromise = null;
   await mongoose.disconnect();
   if (mongodInstance) {
     await mongodInstance.stop();

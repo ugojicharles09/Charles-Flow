@@ -17,46 +17,48 @@ export function signToken(user) {
   );
 }
 
-export function setSessionCookie(req, res, token) {
-  const isHttps =
-    req.secure ||
-    req.headers['x-forwarded-proto'] === 'https' ||
-    env.NODE_ENV === 'production';
+function buildCookieFlags(req) {
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const isHttps = Boolean(req.secure || forwardedProto === 'https');
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const isIframeOrRunApp =
+    req.headers['sec-fetch-dest'] === 'iframe' || host.endsWith('.run.app');
 
+  if (!isHttps) {
+    return ['SameSite=Lax'];
+  }
+  if (isIframeOrRunApp) {
+    return ['Secure', 'SameSite=None', 'Partitioned'];
+  }
+  return ['Secure', 'SameSite=Lax'];
+}
+
+export function setSessionCookie(req, res, token) {
   const cookieParts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
     `Max-Age=${7 * 24 * 60 * 60}`,
+    ...buildCookieFlags(req),
   ];
-
-  if (isHttps) {
-    cookieParts.push('Secure', 'SameSite=None', 'Partitioned');
-  } else {
-    cookieParts.push('SameSite=Lax');
-  }
 
   res.setHeader('Set-Cookie', cookieParts.join('; '));
 }
 
 export function clearSessionCookie(req, res) {
-  const isHttps =
-    req.secure ||
-    req.headers['x-forwarded-proto'] === 'https' ||
-    env.NODE_ENV === 'production';
-
   const cookieParts = [
     `${SESSION_COOKIE_NAME}=`,
     'Path=/',
     'HttpOnly',
     'Max-Age=0',
+    ...buildCookieFlags(req),
   ];
-
-  if (isHttps) {
-    cookieParts.push('Secure', 'SameSite=None', 'Partitioned');
-  } else {
-    cookieParts.push('SameSite=Lax');
-  }
 
   res.setHeader('Set-Cookie', cookieParts.join('; '));
 }

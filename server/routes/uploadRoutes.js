@@ -1,14 +1,32 @@
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import express from 'express';
 import multer from 'multer';
 import { protect, requireBusiness } from '../middleware/auth.js';
 
-const UPLOAD_DIR = path.resolve(process.cwd(), 'uploads');
-if (!fs.existsSync(UPLOAD_DIR)) {
-  fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+function resolveUploadDir() {
+  const preferred = path.resolve(process.cwd(), 'uploads');
+  try {
+    if (!fs.existsSync(preferred)) {
+      fs.mkdirSync(preferred, { recursive: true });
+    }
+    return preferred;
+  } catch {
+    const tmpDir = path.join(os.tmpdir(), 'charlex-uploads');
+    try {
+      if (!fs.existsSync(tmpDir)) {
+        fs.mkdirSync(tmpDir, { recursive: true });
+      }
+    } catch {
+      // ignore on strictly read-only runtimes
+    }
+    return tmpDir;
+  }
 }
+
+const UPLOAD_DIR = resolveUploadDir();
 
 const ALLOWED_MIME = new Map([
   ['image/jpeg', '.jpg'],
@@ -22,7 +40,11 @@ const upload = multer({
   limits: { fileSize: 3 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (!ALLOWED_MIME.has(file.mimetype)) {
-      cb(Object.assign(new Error('Only JPG, PNG, WebP, and GIF images are allowed.'), { statusCode: 400 }));
+      cb(
+        Object.assign(new Error('Only JPG, PNG, WebP, and GIF images are allowed.'), {
+          statusCode: 400,
+        })
+      );
       return;
     }
     cb(null, true);
@@ -44,11 +66,20 @@ router.post('/', protect, requireBusiness, upload.single('image'), (req, res) =>
     return res.status(400).json({ message: 'Invalid upload path.' });
   }
 
-  fs.writeFileSync(targetPath, req.file.buffer);
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    const dataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+    return res.status(201).json({ url: dataUrl });
+  }
 
-  return res.status(201).json({
-    url: `/uploads/${safeName}`,
-  });
+  try {
+    fs.writeFileSync(targetPath, req.file.buffer);
+    return res.status(201).json({
+      url: `/uploads/${safeName}`,
+    });
+  } catch {
+    const dataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+    return res.status(201).json({ url: dataUrl });
+  }
 });
 
 export { UPLOAD_DIR };
